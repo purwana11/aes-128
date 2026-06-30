@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AES-128 Cipher Lab — Simulator Enkripsi &amp; Dekripsi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="noise-overlay"></div>
+<div class="hex-grid-overlay"></div>
+<div class="particle-field" id="particleField"></div>
+
+<header class="topbar">
+  <div class="container-fluid px-3 px-lg-4">
+    <div class="d-flex align-items-center justify-content-between py-3">
+      <div class="brand">
+        <span class="brand-mark">AES</span><span class="brand-bits">-128</span>
+        <div class="brand-sub">CIPHER LAB · Rijndael Step Visualizer</div>
+      </div>
+      <div class="d-flex align-items-center gap-3">
+        <div class="d-none d-md-flex align-items-center gap-2 spec-pill">
+          <span class="dot"></span> Nb=4 &nbsp;·&nbsp; Nk=4 &nbsp;·&nbsp; Nr=10
+        </div>
+        <button id="themeToggle" class="theme-toggle" title="Ganti mode gelap/terang" aria-label="Toggle theme">
+          <span class="icon" id="themeIcon">🌙</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container-fluid px-3 px-lg-4 pb-5">
+  <div class="row gx-4">
+
+    <!-- LEFT: input panel + side nav -->
+    <div class="col-lg-3">
+      <div class="panel sticky-panel fade-up">
+        <h2 class="panel-title">01 / Input</h2>
+
+        <div class="mb-3">
+          <label class="form-label small-label" id="ptLabel">Plaintext (teks atau hex 32 karakter)</label>
+          <textarea id="ptInput" class="form-control mono-input" rows="2" placeholder="cth: Teknik Informatika  atau  00112233445566778899aabbccddeeff"></textarea>
+          <div class="hint-line" id="ptHint">16 byte dibutuhkan. Teks akan di-pad / dipotong otomatis.</div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small-label">Kunci AES-128 (hex 32 karakter)</label>
+          <input id="keyInput" class="form-control mono-input" placeholder="000102030405060708090a0b0c0d0e0f" maxlength="32">
+          <div class="hint-line" id="keyHint">Wajib 32 digit heksadesimal (0-9, a-f).</div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small-label">Mode Operasi</label>
+          <div class="mode-toggle" id="modeToggle">
+            <button type="button" class="mode-btn active" data-mode="encrypt">ENKRIPSI</button>
+            <button type="button" class="mode-btn" data-mode="decrypt">DEKRIPSI</button>
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 mb-3">
+          <button id="runBtn" class="btn btn-run flex-grow-1">ENCRYPT ▸</button>
+          <button id="resetBtn" class="btn btn-reset">RESET</button>
+        </div>
+
+        <div class="form-check form-switch detail-switch mb-2">
+          <input class="form-check-input" type="checkbox" id="detailToggle" checked>
+          <label class="form-check-label small-label" for="detailToggle">Tampilkan detail proses</label>
+        </div>
+
+        <div id="errorBox" class="error-box d-none"></div>
+
+        <div id="outputBox" class="output-box d-none">
+          <label class="small-label">Hasil (<span id="outLabel">Ciphertext</span>) — Hex</label>
+          <div class="output-hex-wrap">
+            <code id="outputHex" class="output-hex"></code>
+            <button id="copyBtn" class="copy-btn" title="Copy hex">⧉</button>
+          </div>
+          <span id="copiedTag" class="copied-tag d-none">Tersalin ✓</span>
+        </div>
+      </div>
+
+      <div class="panel side-nav-panel d-none" id="sideNavPanel">
+        <h2 class="panel-title">02 / Navigasi Ronde</h2>
+        <div id="sideNav" class="side-nav"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: results -->
+    <div class="col-lg-9">
+      <div id="welcomeState" class="welcome-state">
+        <div class="welcome-grid">
+          <div class="ghost-matrix" id="ghostMatrix"></div>
+        </div>
+        <h1>Visualisasikan setiap byte, setiap ronde.</h1>
+        <p>Masukkan plaintext &amp; kunci di panel kiri, lalu jalankan proses untuk melihat
+           Key Expansion (W0–W43), seluruh transformasi SubBytes / ShiftRows / MixColumns / AddRoundKey
+           per ronde dalam tabel State Matrix 4×4, lengkap sampai byte terakhir.</p>
+      </div>
+
+      <div id="resultsArea" class="d-none">
+
+        <section id="keyExpSection" class="result-section">
+          <div class="section-head" data-bs-toggle="collapse" data-bs-target="#keyExpBody">
+            <span class="round-tag">KEY SCHEDULE</span>
+            <h3>Key Expansion — W0 s/d W43</h3>
+            <span class="chevron">⌄</span>
+          </div>
+          <div id="keyExpBody" class="collapse show section-body"></div>
+        </section>
+
+        <section id="processSection"></section>
+
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="footer-strip">
+  <div class="container-fluid px-3 px-lg-4 py-3 d-flex flex-wrap justify-content-between gap-2">
+    <span>AES-128 Cipher Lab — implementasi murni JavaScript, tanpa pustaka kriptografi pihak ketiga.</span>
+    <span class="legend">
+      <span class="legend-chip sub">SubBytes</span>
+      <span class="legend-chip shift">ShiftRows</span>
+      <span class="legend-chip mix">MixColumns</span>
+      <span class="legend-chip add">AddRoundKey</span>
+      <span class="legend-chip diff">Berubah</span>
+    </span>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="aes-core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
